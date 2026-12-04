@@ -12,16 +12,12 @@ import {
   VolumeX,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import type { ConversationTurn, Patient } from "@/types/caremind";
 
@@ -30,12 +26,32 @@ interface VoiceAssistantViewProps {
   loading: boolean;
 }
 
+const QUICK_PROMPTS = [
+  "Mujhe walking tips chahiye",
+  "Daily hydration routine batao",
+  "Aaj ka care follow-up kya hai?",
+];
+
+function getInitials(name: string) {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase() || "P"
+  );
+}
+
 export function VoiceAssistantView({
   patients,
   loading,
 }: VoiceAssistantViewProps) {
   const [selectedPatientId, setSelectedPatientId] = useState<string>("");
   const activePatientId = selectedPatientId || patients[0]?.id || "";
+  const activePatient =
+    patients.find((p) => p.id === activePatientId) ?? patients[0] ?? null;
 
   const [history, setHistory] = useState<ConversationTurn[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -45,13 +61,14 @@ export function VoiceAssistantView({
   const [sending, setSending] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [micPermission, setMicPermission] = useState<
-    "unknown" | "granted" | "denied" | "unsupported"
-  >("unknown");
+    "ready" | "granted" | "denied" | "unsupported"
+  >("ready");
   const [emergencyBanner, setEmergencyBanner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const scrollBottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!activePatientId) return;
@@ -77,6 +94,10 @@ export function VoiceAssistantView({
       cancelled = true;
     };
   }, [activePatientId]);
+
+  useEffect(() => {
+    scrollBottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [history, sending, transcribing]);
 
   function speakText(text: string) {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -175,21 +196,18 @@ export function VoiceAssistantView({
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <Alert className="border-primary/20 bg-primary/5">
-        <Mic className="size-4 text-primary" />
-        <AlertTitle className="text-xs font-semibold">
-          Push-to-Talk Hinglish Voice Assistant (MVP)
-        </AlertTitle>
-        <AlertDescription className="text-xs">
-          Records audio only when you click Start Recording, transcribes via
-          Gemini on the backend, enforces deterministic emergency escalation
-          (112) and guardrails, and plays back responses using browser speech
-          synthesis.
-        </AlertDescription>
-      </Alert>
+  const voiceStatusLabel = recording
+    ? "Listening..."
+    : transcribing
+      ? "Transcribing audio..."
+      : sending
+        ? "Thinking..."
+        : speaking
+          ? "Speaking response..."
+          : "Tap mic to speak";
 
+  return (
+    <div className="space-y-4">
       {emergencyBanner && (
         <Alert variant="destructive">
           <ShieldAlert className="size-4" />
@@ -200,148 +218,325 @@ export function VoiceAssistantView({
         </Alert>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Patient Follow-up Session</CardTitle>
-          <CardDescription>
-            Select a synthetic patient and speak in Hindi, Hinglish, or English
-            (or type below).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="flex-1 space-y-1.5">
-              <label
-                htmlFor="voice-patient-select"
-                className="text-xs font-medium text-muted-foreground"
-              >
-                Patient profile
-              </label>
-              <select
-                id="voice-patient-select"
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
-                value={activePatientId}
-                onChange={(e) => {
-                  setSelectedPatientId(e.target.value);
-                  setHistoryLoading(true);
-                  setError(null);
-                  setEmergencyBanner(null);
-                }}
-                disabled={loading || patients.length === 0}
-              >
-                {patients.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.display_name} ({p.age} yrs · {p.language})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className="text-[11px]">
-                Mic: {micPermission}
-              </Badge>
-              {!recording ? (
-                <Button
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => void startRecording()}
-                  disabled={!activePatientId || transcribing || sending}
-                >
-                  <Mic className="size-4 text-primary" />
-                  Start Recording
-                </Button>
-              ) : (
-                <Button
-                  variant="destructive"
-                  className="gap-1.5"
-                  onClick={stopRecording}
-                >
-                  <Square className="size-4" />
-                  Stop Recording
-                </Button>
-              )}
-
-              {speaking ? (
-                <Button variant="outline" size="sm" onClick={stopSpeaking}>
-                  <VolumeX className="mr-1.5 size-4" />
-                  Stop Audio
-                </Button>
-              ) : null}
-            </div>
+      <div className="grid gap-4 lg:grid-cols-12">
+        {/* Left: Real Voice Assistant Console */}
+        <Card className="flex flex-col justify-between gap-6 p-5 lg:col-span-4">
+          <div className="space-y-2">
+            <label
+              htmlFor="voice-patient-select"
+              className="text-xs font-medium text-muted-foreground"
+            >
+              Active patient
+            </label>
+            <select
+              id="voice-patient-select"
+              className="flex h-9 w-full rounded-lg border border-input bg-background px-3 py-1 text-sm"
+              value={activePatientId}
+              onChange={(e) => {
+                setSelectedPatientId(e.target.value);
+                setHistoryLoading(true);
+                setError(null);
+                setEmergencyBanner(null);
+              }}
+              disabled={loading || patients.length === 0}
+            >
+              {patients.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.display_name} ({p.age} yrs · {p.language})
+                </option>
+              ))}
+            </select>
           </div>
 
-          {error && (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" />
-              <AlertDescription className="text-xs">{error}</AlertDescription>
-            </Alert>
-          )}
-
-          <div className="max-h-80 space-y-3 overflow-y-auto rounded-md border bg-muted/20 p-4">
-            {historyLoading ? (
-              <p className="text-xs text-muted-foreground">Loading history...</p>
-            ) : history.length === 0 ? (
-              <p className="text-center text-xs text-muted-foreground">
-                No conversation turns yet. Click Start Recording or type a
-                Hinglish message below (e.g. &quot;Mujhe walking tips chahiye&quot;).
-              </p>
-            ) : (
-              history.map((turn) => (
-                <div
-                  key={turn.id}
-                  className={`rounded-md p-3 text-xs ${
-                    turn.role === "user"
-                      ? "ml-8 bg-primary/10 text-foreground"
-                      : turn.emergency_escalated
-                        ? "mr-8 border border-destructive/40 bg-destructive/10 text-foreground"
-                        : "mr-8 border bg-background text-foreground"
+          <div className="flex flex-col items-center justify-center py-6 text-center">
+            <div className="relative flex items-center justify-center">
+              {(recording || speaking) && (
+                <span
+                  className={`absolute size-28 rounded-full animate-ping opacity-20 ${
+                    recording ? "bg-destructive" : "bg-primary"
                   }`}
-                >
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="font-semibold capitalize">
-                      {turn.role}
-                    </span>
-                    {turn.role === "assistant" && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 px-2 text-[11px]"
-                        onClick={() => speakText(turn.content)}
-                      >
-                        <Volume2 className="mr-1 size-3" />
-                        Play
-                      </Button>
-                    )}
-                  </div>
-                  <p>{turn.content}</p>
-                </div>
-              ))
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (recording) {
+                    stopRecording();
+                  } else {
+                    void startRecording();
+                  }
+                }}
+                disabled={!activePatientId || transcribing || sending}
+                aria-label={recording ? "Stop recording" : "Start recording"}
+                className={`relative flex size-24 items-center justify-center rounded-full border-4 transition-all ${
+                  recording
+                    ? "border-destructive/40 bg-destructive text-destructive-foreground scale-105"
+                    : speaking
+                      ? "border-primary/40 bg-primary text-primary-foreground"
+                      : "border-border bg-secondary text-foreground hover:border-primary/50 hover:bg-primary hover:text-primary-foreground"
+                } disabled:opacity-50`}
+              >
+                {transcribing || sending ? (
+                  <Loader2 className="size-8 animate-spin" />
+                ) : recording ? (
+                  <Square className="size-7" />
+                ) : (
+                  <Mic className="size-8" />
+                )}
+              </button>
+            </div>
+
+            <div className="mt-5 flex h-5 items-center justify-center gap-1">
+              {[0, 1, 2, 3, 4].map((bar) => (
+                <span
+                  key={bar}
+                  className={`w-1 rounded-full transition-all ${
+                    recording || speaking
+                      ? "animate-pulse bg-primary"
+                      : "bg-muted-foreground/30"
+                  }`}
+                  style={{
+                    height:
+                      recording || speaking
+                        ? `${10 + ((bar * 7) % 12)}px`
+                        : "6px",
+                    animationDelay: `${bar * 110}ms`,
+                  }}
+                />
+              ))}
+            </div>
+
+            <p className="mt-2 text-sm font-medium text-foreground">
+              {voiceStatusLabel}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Hindi, Hinglish, or English
+            </p>
+
+            {speaking && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3 gap-1.5"
+                onClick={stopSpeaking}
+              >
+                <VolumeX className="size-3.5" />
+                Stop audio
+              </Button>
             )}
           </div>
 
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              Quick voice prompts
+            </p>
+            <div className="flex flex-col gap-1.5">
+              {QUICK_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={!activePatientId || sending || transcribing}
+                  onClick={() => void sendMessage(prompt)}
+                  className="rounded-lg border border-border/80 bg-background/50 px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Card>
+
+        {/* Right: ado-desk style Chat Workspace */}
+        <Card className="flex h-[560px] flex-col gap-0 overflow-hidden p-0 lg:col-span-8">
+          <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <Avatar className="size-9">
+                <AvatarFallback>
+                  {activePatient ? getInitials(activePatient.display_name) : "P"}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0">
+                <h2 className="truncate text-sm font-semibold text-foreground">
+                  {activePatient?.display_name ?? "Care Assistant"}
+                </h2>
+                <p className="truncate text-xs text-muted-foreground">
+                  {recording
+                    ? "Listening..."
+                    : speaking
+                      ? "Speaking..."
+                      : activePatient
+                        ? `${activePatient.age} yrs · ${activePatient.language}`
+                        : "Select a patient"}
+                </p>
+              </div>
+            </div>
+
+            <Badge variant="outline" className="text-xs font-medium">
+              Mic: {micPermission}
+            </Badge>
+          </header>
+
+          {error && (
+            <div className="border-b px-4 py-2.5">
+              <Alert variant="destructive">
+                <AlertCircle className="size-4" />
+                <AlertDescription className="text-xs">{error}</AlertDescription>
+              </Alert>
+            </div>
+          )}
+
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="flex min-h-full flex-col gap-3 p-4">
+              {historyLoading ? (
+                <div className="flex flex-1 flex-col gap-4">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className={`flex max-w-[60%] flex-col gap-1.5 ${
+                        i % 2 === 0 ? "self-start" : "self-end items-end"
+                      }`}
+                    >
+                      <div className="h-3 w-16 animate-pulse rounded bg-muted" />
+                      <div
+                        className={`h-10 animate-pulse rounded-2xl bg-muted ${
+                          i % 2 === 0 ? "w-52" : "w-40"
+                        }`}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : history.length === 0 ? (
+                <div className="m-auto flex max-w-sm flex-col items-center gap-2 py-10 text-center">
+                  <Avatar className="size-12">
+                    <AvatarFallback>
+                      <Mic className="size-5" />
+                    </AvatarFallback>
+                  </Avatar>
+                  <p className="text-sm font-medium text-foreground">
+                    Start a voice or text follow-up
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Tap the microphone or type a message in Hindi, Hinglish, or
+                    English below.
+                  </p>
+                </div>
+              ) : (
+                history.map((turn) => {
+                  const isUser = turn.role === "user";
+                  return (
+                    <div
+                      key={turn.id}
+                      className={`flex max-w-[82%] flex-col gap-1.5 ${
+                        isUser ? "ml-auto items-end" : "items-start"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground">
+                          {isUser ? "You" : "CareMind"}
+                        </span>
+                        {!isUser && (
+                          <button
+                            type="button"
+                            onClick={() => speakText(turn.content)}
+                            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] hover:bg-muted hover:text-foreground"
+                          >
+                            <Volume2 className="size-3" />
+                            Play
+                          </button>
+                        )}
+                      </div>
+                      <div
+                        className={`w-fit max-w-full rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap ${
+                          isUser
+                            ? "bg-primary text-primary-foreground"
+                            : turn.emergency_escalated
+                              ? "border border-destructive/40 bg-destructive/10 text-foreground"
+                              : "bg-secondary text-secondary-foreground"
+                        }`}
+                      >
+                        <p>{turn.content}</p>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+
+              {(sending || transcribing) && (
+                <div className="flex items-start gap-2.5">
+                  <Avatar className="size-7 shrink-0">
+                    <AvatarFallback className="text-[10px]">CM</AvatarFallback>
+                  </Avatar>
+                  <div className="flex items-center gap-1 rounded-xl bg-secondary px-3 py-2.5">
+                    {[0, 1, 2].map((dot) => (
+                      <span
+                        key={dot}
+                        className="size-1.5 animate-bounce rounded-full bg-muted-foreground/60"
+                        style={{ animationDelay: `${dot * 120}ms` }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div ref={scrollBottomRef} />
+            </div>
+          </ScrollArea>
+
           <form
-            className="flex gap-2"
+            className="flex items-end gap-2 border-t p-3"
             onSubmit={(e) => {
               e.preventDefault();
               void sendMessage();
             }}
           >
-            <Input
+            <Button
+              type="button"
+              variant={recording ? "destructive" : "outline"}
+              size="icon"
+              className="size-10 shrink-0 rounded-xl"
+              onClick={() => {
+                if (recording) {
+                  stopRecording();
+                } else {
+                  void startRecording();
+                }
+              }}
+              disabled={!activePatientId || transcribing || sending}
+              aria-label={recording ? "Stop recording" : "Start recording"}
+            >
+              {recording ? (
+                <Square className="size-4" />
+              ) : (
+                <Mic className="size-4" />
+              )}
+            </Button>
+
+            <Textarea
               value={messageInput}
               onChange={(e) => setMessageInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void sendMessage();
+                }
+              }}
               placeholder={
                 transcribing
                   ? "Transcribing audio..."
                   : "Type in Hindi, Hinglish, or English..."
               }
+              rows={1}
+              className="min-h-10 max-h-28 flex-1 resize-none rounded-xl py-2.5"
               disabled={!activePatientId || transcribing || sending}
             />
+
             <Button
               type="submit"
+              size="icon"
+              className="size-10 shrink-0 rounded-xl"
               disabled={
                 !activePatientId || !messageInput.trim() || transcribing || sending
               }
+              aria-label="Send message"
             >
               {sending || transcribing ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -350,8 +545,8 @@ export function VoiceAssistantView({
               )}
             </Button>
           </form>
-        </CardContent>
-      </Card>
+        </Card>
+      </div>
     </div>
   );
 }

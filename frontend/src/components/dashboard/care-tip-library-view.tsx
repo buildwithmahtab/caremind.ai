@@ -3,20 +3,17 @@
 import { useMemo, useState } from "react";
 import {
   BookOpen,
-  CheckCircle2,
   ChevronDown,
-  FileHeart,
   Search,
   ShieldAlert,
-  ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -37,6 +34,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CareTip } from "@/types/caremind";
 
@@ -49,6 +54,7 @@ export function CareTipLibraryView({ tips, loading }: CareTipLibraryViewProps) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All categories");
   const [statusTab, setStatusTab] = useState("all");
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [selectedTip, setSelectedTip] = useState<CareTip | null>(null);
 
   const categories = useMemo(
@@ -77,23 +83,85 @@ export function CareTipLibraryView({ tips, loading }: CareTipLibraryViewProps) {
   }, [tips, query, category, statusTab]);
 
   return (
-    <>
-      <Card className="shadow-xs">
-        <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="@container/card">
+          <CardHeader>
+            <CardDescription className="text-xs font-medium text-muted-foreground">
+              Total care tips
+            </CardDescription>
+            <CardTitle className="text-3xl font-semibold tabular-nums text-foreground">
+              {loading ? "—" : tips.length}
+            </CardTitle>
+            <CardAction>
+              <Badge
+                variant="outline"
+                className="shrink-0 rounded-lg text-xs font-medium border-border/80 bg-background/60 text-foreground"
+              >
+                Library
+              </Badge>
+            </CardAction>
+          </CardHeader>
+        </Card>
+
+        <Card className="@container/card">
+          <CardHeader>
+            <CardDescription className="text-xs font-medium text-muted-foreground">
+              Categories
+            </CardDescription>
+            <CardTitle className="text-3xl font-semibold tabular-nums text-foreground">
+              {loading ? "—" : Math.max(0, categories.length - 1)}
+            </CardTitle>
+            <CardAction>
+              <Badge
+                variant="outline"
+                className="shrink-0 rounded-lg text-xs font-medium border-border/80 bg-background/60 text-foreground"
+              >
+                Topics
+              </Badge>
+            </CardAction>
+          </CardHeader>
+        </Card>
+
+        <Card className="@container/card">
+          <CardHeader>
+            <CardDescription className="text-xs font-medium text-muted-foreground">
+              With safety notes
+            </CardDescription>
+            <CardTitle className="text-3xl font-semibold tabular-nums text-foreground">
+              {loading
+                ? "—"
+                : tips.filter((t) => t.contraindications.length > 0).length}
+            </CardTitle>
+            <CardAction>
+              <Badge
+                variant="outline"
+                className="shrink-0 rounded-lg text-xs font-medium border-border/80 bg-background/60 text-foreground"
+              >
+                Safety
+              </Badge>
+            </CardAction>
+          </CardHeader>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="flex items-center gap-2">
-              <CardTitle>Educational care tips</CardTitle>
-              <Badge variant="secondary">{tips.length}</Badge>
-            </div>
-            <CardDescription className="mt-1">
-              Seeded content for interface and API development. Not clinical
-              guidance.
+            <CardTitle className="text-base">Care Tips</CardTitle>
+            <CardDescription>
+              {filteredTips.length} of {tips.length} tips
             </CardDescription>
           </div>
-          <Badge variant="outline" className="w-fit gap-1.5 text-primary">
-            <CheckCircle2 className="size-3.5" />
-            Demo content
-          </Badge>
+          <Tabs
+            value={viewMode}
+            onValueChange={(value) => setViewMode(value as "table" | "cards")}
+          >
+            <TabsList>
+              <TabsTrigger value="table">Table</TabsTrigger>
+              <TabsTrigger value="cards">Cards</TabsTrigger>
+            </TabsList>
+          </Tabs>
         </CardHeader>
 
         <CardContent className="space-y-4">
@@ -162,6 +230,45 @@ export function CareTipLibraryView({ tips, loading }: CareTipLibraryViewProps) {
                 Try switching categories or clearing your search query.
               </p>
             </div>
+          ) : viewMode === "table" ? (
+            <div className="overflow-hidden rounded-[var(--radius)] border border-border/80">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Audience</TableHead>
+                    <TableHead>Safety</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredTips.map((tip) => (
+                    <TableRow
+                      key={tip.id}
+                      className="cursor-pointer"
+                      onClick={() => setSelectedTip(tip)}
+                    >
+                      <TableCell className="font-medium text-foreground">
+                        {tip.title}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {tip.category}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {tip.target_conditions[0] ?? "General wellness"}
+                      </TableCell>
+                      <TableCell>
+                        {tip.contraindications.length > 0 ? (
+                          <Badge variant="outline">Safety note</Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Standard</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {filteredTips.map((tip) => (
@@ -205,34 +312,11 @@ export function CareTipLibraryView({ tips, loading }: CareTipLibraryViewProps) {
                       ))}
                     </div>
                   </CardContent>
-                  <CardFooter className="flex items-center justify-between border-t pt-3 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1.5 truncate">
-                      <FileHeart className="size-3.5 shrink-0 text-primary" />
-                      <span className="truncate">
-                        {tip.target_conditions.length > 0
-                          ? tip.target_conditions.join(", ")
-                          : "General wellness"}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-[11px] font-medium text-primary">
-                      {tip.content_status}
-                    </span>
-                  </CardFooter>
                 </Card>
               ))}
             </div>
           )}
         </CardContent>
-
-        <CardFooter className="flex items-center justify-between border-t pt-4 text-xs text-muted-foreground">
-          <span>
-            Showing {filteredTips.length} of {tips.length} educational tips
-          </span>
-          <span className="flex items-center gap-1.5">
-            <ShieldCheck className="size-3.5 text-primary" />
-            Educational content only
-          </span>
-        </CardFooter>
       </Card>
 
       <Dialog
@@ -291,9 +375,7 @@ export function CareTipLibraryView({ tips, loading }: CareTipLibraryViewProps) {
                         </Badge>
                       ))
                     ) : (
-                      <span className="text-muted-foreground">
-                        None listed in demo seed
-                      </span>
+                      <span className="text-muted-foreground">None</span>
                     )}
                   </div>
                 </div>
@@ -315,6 +397,6 @@ export function CareTipLibraryView({ tips, loading }: CareTipLibraryViewProps) {
           )}
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }

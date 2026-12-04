@@ -5,23 +5,24 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
+  ArrowLeft,
   ArrowRight,
   ChevronDown,
   MoreHorizontal,
   Plus,
   Search,
-  ShieldCheck,
   Trash2,
   Users,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -44,13 +45,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -195,18 +189,171 @@ export function PatientExplorerView({
     }
   }
 
+  if (selectedPatient) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => setSelectedPatient(null)}
+          >
+            <ArrowLeft className="size-4" />
+            Back to Patients
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 text-destructive hover:text-destructive"
+            onClick={() => void handleDeletePatient(selectedPatient.id)}
+          >
+            <Trash2 className="size-4" />
+            Delete profile
+          </Button>
+        </div>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center gap-4">
+            <Avatar className="size-12">
+              <AvatarFallback className="text-sm font-semibold">
+                {getInitials(selectedPatient.display_name)}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-xl">
+                {selectedPatient.display_name}
+              </CardTitle>
+              <CardDescription className="mt-0.5">
+                {selectedPatient.age} years old · {selectedPatient.language}
+              </CardDescription>
+            </div>
+            <Badge variant="outline">
+              {selectedPatient.conditions.length} conditions
+            </Badge>
+          </CardHeader>
+        </Card>
+
+        <div className="grid gap-6 lg:grid-cols-12">
+          <Card className="lg:col-span-5">
+            <CardHeader>
+              <CardTitle className="text-base">Profile Details</CardTitle>
+              <CardDescription>
+                Health context, preferences, and restrictions
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <DetailSection
+                title="Health conditions"
+                items={selectedPatient.conditions}
+              />
+              <DetailSection
+                title="Lifestyle"
+                items={Object.entries(selectedPatient.lifestyle).map(
+                  ([k, v]) => `${k}: ${v}`
+                )}
+              />
+              <DetailSection
+                title="Preferences"
+                items={selectedPatient.preferences}
+              />
+              <DetailSection
+                title="Fitness goals"
+                items={selectedPatient.fitness_goals}
+              />
+              <DetailSection
+                title="Medical restrictions"
+                items={selectedPatient.medical_restrictions}
+              />
+              <DetailSection
+                title="Recent updates"
+                items={selectedPatient.recent_updates}
+              />
+            </CardContent>
+          </Card>
+
+          <div className="lg:col-span-7">
+            <PatientAnalysisPanel
+              key={selectedPatient.id}
+              patientId={selectedPatient.id}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <>
-      <Card className="shadow-xs">
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="@container/card">
+          <CardHeader>
+            <CardDescription className="text-xs font-medium text-muted-foreground">
+              Total patients
+            </CardDescription>
+            <CardTitle className="text-3xl font-semibold tabular-nums text-foreground">
+              {loading ? "—" : patients.length}
+            </CardTitle>
+            <CardAction>
+              <Badge
+                variant="outline"
+                className="shrink-0 rounded-lg text-xs font-medium border-border/80 bg-background/60 text-foreground"
+              >
+                Active
+              </Badge>
+            </CardAction>
+          </CardHeader>
+        </Card>
+
+        <Card className="@container/card">
+          <CardHeader>
+            <CardDescription className="text-xs font-medium text-muted-foreground">
+              Languages
+            </CardDescription>
+            <CardTitle className="text-3xl font-semibold tabular-nums text-foreground">
+              {loading ? "—" : Math.max(0, languages.length - 1)}
+            </CardTitle>
+            <CardAction>
+              <Badge
+                variant="outline"
+                className="shrink-0 rounded-lg text-xs font-medium border-border/80 bg-background/60 text-foreground"
+              >
+                Locale
+              </Badge>
+            </CardAction>
+          </CardHeader>
+        </Card>
+
+        <Card className="@container/card">
+          <CardHeader>
+            <CardDescription className="text-xs font-medium text-muted-foreground">
+              With restrictions
+            </CardDescription>
+            <CardTitle className="text-3xl font-semibold tabular-nums text-foreground">
+              {loading
+                ? "—"
+                : patients.filter((p) => p.medical_restrictions.length > 0)
+                    .length}
+            </CardTitle>
+            <CardAction>
+              <Badge
+                variant="outline"
+                className="shrink-0 rounded-lg text-xs font-medium border-border/80 bg-background/60 text-foreground"
+              >
+                Safety
+              </Badge>
+            </CardAction>
+          </CardHeader>
+        </Card>
+      </div>
+
+      <Card>
         <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="flex items-center gap-2">
-              <CardTitle>Patient profiles</CardTitle>
-              <Badge variant="secondary">{patients.length}</Badge>
-            </div>
-            <CardDescription className="mt-1">
-              All profiles are synthetic and intended for learning and UI
-              testing.
+            <CardTitle className="text-base">Patients</CardTitle>
+            <CardDescription>
+              {filteredPatients.length} of {patients.length} profiles
             </CardDescription>
           </div>
 
@@ -217,10 +364,9 @@ export function PatientExplorerView({
             </DialogTrigger>
             <DialogContent className="sm:max-w-lg">
               <DialogHeader>
-                <DialogTitle>Create synthetic patient profile</DialogTitle>
+                <DialogTitle>Create patient profile</DialogTitle>
                 <DialogDescription>
-                  Adds a synthetic learning profile via{" "}
-                  <code className="text-xs">POST /api/v1/patients</code>.
+                  Add a new patient profile to the workspace.
                 </DialogDescription>
               </DialogHeader>
 
@@ -444,7 +590,7 @@ export function PatientExplorerView({
                               {patient.display_name}
                             </div>
                             <div className="text-xs text-muted-foreground">
-                              {patient.age} years old · Synthetic
+                              {patient.age} years old
                             </div>
                           </div>
                         </div>
@@ -495,7 +641,7 @@ export function PatientExplorerView({
                           >
                             <MoreHorizontal className="size-4" />
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
+                          <DropdownMenuContent align="end" className="w-44">
                             <DropdownMenuItem
                               onClick={() => setSelectedPatient(patient)}
                             >
@@ -522,88 +668,8 @@ export function PatientExplorerView({
             </Table>
           </div>
         </CardContent>
-
-        <CardFooter className="flex items-center justify-between border-t pt-4 text-xs text-muted-foreground">
-          <span>
-            Showing {filteredPatients.length} of {patients.length} synthetic
-            profiles
-          </span>
-          <span className="flex items-center gap-1.5">
-            <ShieldCheck className="size-3.5 text-primary" />
-            Synthetic data only
-          </span>
-        </CardFooter>
       </Card>
-
-      <Sheet
-        open={selectedPatient !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedPatient(null);
-        }}
-      >
-        <SheetContent className="overflow-y-auto sm:max-w-md">
-          {selectedPatient && (
-            <>
-              <SheetHeader>
-                <div className="flex items-center gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold text-primary">
-                    {getInitials(selectedPatient.display_name)}
-                  </div>
-                  <div>
-                    <SheetTitle>{selectedPatient.display_name}</SheetTitle>
-                    <SheetDescription>
-                      {selectedPatient.age} years old ·{" "}
-                      {selectedPatient.language} · Synthetic
-                    </SheetDescription>
-                  </div>
-                </div>
-              </SheetHeader>
-
-              <div className="mt-6 space-y-5">
-                <DetailSection
-                  title="Health conditions"
-                  items={selectedPatient.conditions}
-                />
-                <DetailSection
-                  title="Lifestyle"
-                  items={Object.entries(selectedPatient.lifestyle).map(
-                    ([k, v]) => `${k}: ${v}`
-                  )}
-                />
-                <DetailSection
-                  title="Preferences"
-                  items={selectedPatient.preferences}
-                />
-                <DetailSection
-                  title="Fitness goals"
-                  items={selectedPatient.fitness_goals}
-                />
-                <DetailSection
-                  title="Medical restrictions"
-                  items={selectedPatient.medical_restrictions}
-                />
-                <DetailSection
-                  title="Recent updates"
-                  items={selectedPatient.recent_updates}
-                />
-
-                <PatientAnalysisPanel
-                  key={selectedPatient.id}
-                  patientId={selectedPatient.id}
-                />
-
-                <Alert className="border-primary/20 bg-primary/5">
-                  <ShieldCheck className="size-4 text-primary" />
-                  <AlertDescription className="text-xs">
-                    Synthetic data only. Not for clinical use.
-                  </AlertDescription>
-                </Alert>
-              </div>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
-    </>
+    </div>
   );
 }
 

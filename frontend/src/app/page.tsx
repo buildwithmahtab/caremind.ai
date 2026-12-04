@@ -1,14 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Activity,
   ChevronRight,
+  Moon,
   RefreshCw,
   ShieldAlert,
+  Sun,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -27,22 +27,27 @@ import { useCareMindData } from "@/hooks/use-caremind-data";
 import type { DashboardSection } from "@/types/caremind";
 
 const SECTION_DESCRIPTIONS: Record<DashboardSection, string> = {
-  Overview: "A clear view of your Phase 1 care intelligence workspace.",
+  Overview: "Monitor patient profiles, care-tip coverage, and intelligence activity.",
   "Patient Explorer":
-    "Explore and manage synthetic patient profiles and care context.",
+    "Manage patient profiles, clinical context, and AI-extracted care signals.",
   "Care Tip Library":
-    "Browse seeded educational content available to the system.",
+    "Browse and index evidence-aligned educational care tips.",
   "Recommendation Studio":
-    "A transparent preview of the future recommendation workflow.",
+    "Retrieve, filter, and rank personalized care-tip recommendations.",
   "Evaluation Lab":
-    "Tools for measuring recommendation quality and safety, coming in a later phase.",
+    "Measure recommendation quality, guardrail reliability, and AI observability.",
   "AI Playground":
-    "A safe space for future structured-output prompt experiments.",
+    "Interactive Hinglish voice and conversational follow-up assistant.",
 };
 
 export default function HomePage() {
   const [section, setSection] = useState<DashboardSection>("Overview");
+  const [isDark, setIsDark] = useState(true);
   const { patients, tips, loading, error, refresh } = useCareMindData();
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", isDark);
+  }, [isDark]);
 
   return (
     <SidebarProvider>
@@ -54,59 +59,43 @@ export default function HomePage() {
       />
 
       <SidebarInset className="flex min-h-screen flex-col">
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center justify-between gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6">
-          <div className="flex items-center gap-2">
+        <header className="group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 flex h-12 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear max-sm:sticky max-sm:top-0 max-sm:z-40 max-sm:bg-background/95 max-sm:backdrop-blur">
+          <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
             <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mr-1 h-4" />
-            <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <span>Workspace</span>
-              <ChevronRight className="size-3.5" />
-              <span className="font-medium text-foreground">{section}</span>
-            </nav>
-          </div>
+            <Separator
+              orientation="vertical"
+              className="mx-2 data-[orientation=vertical]:h-4"
+            />
+            <h1 className="hidden text-base font-medium md:block">{section}</h1>
 
-          <div className="flex items-center gap-2.5">
-            <Badge
-              variant="outline"
-              className="hidden gap-1.5 sm:inline-flex"
-            >
-              <span className="size-1.5 rounded-full bg-emerald-500" />
-              Demo environment
-            </Badge>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => void refresh()}
-              disabled={loading}
-            >
-              <RefreshCw
-                className={`size-3.5 ${loading ? "animate-spin" : ""}`}
-              />
-              <span className="hidden sm:inline">Refresh data</span>
-            </Button>
+            <div className="ml-auto flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setIsDark((prev) => !prev)}
+                aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              >
+                {isDark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+                <span className="hidden sm:inline">{isDark ? "Light" : "Dark"}</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => void refresh()}
+                disabled={loading}
+              >
+                <RefreshCw
+                  className={`size-3.5 ${loading ? "animate-spin" : ""}`}
+                />
+                <span className="hidden sm:inline">Refresh data</span>
+              </Button>
+            </div>
           </div>
         </header>
 
         <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 p-4 sm:p-6">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-                CareMind AI · Phase 1 Foundation
-              </p>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-                {section}
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {SECTION_DESCRIPTIONS[section]}
-              </p>
-            </div>
-            <Badge variant="secondary" className="w-fit gap-1.5">
-              <Activity className="size-3 text-primary" />
-              Synthetic demo data
-            </Badge>
-          </div>
-
           {error && (
             <Alert variant="destructive">
               <ShieldAlert className="size-4" />
@@ -161,24 +150,6 @@ export default function HomePage() {
             <VoiceAssistantView patients={patients} loading={loading} />
           )}
         </main>
-
-        <footer className="mt-auto border-t bg-background px-4 py-3 text-xs text-muted-foreground sm:px-6">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
-            <span className="flex items-center gap-2">
-              <span
-                className={`size-2 rounded-full ${
-                  error
-                    ? "bg-destructive"
-                    : loading
-                      ? "bg-amber-500"
-                      : "bg-emerald-500"
-                }`}
-              />
-              FastAPI {error ? "disconnected" : loading ? "connecting" : "connected"}
-            </span>
-            <span>CareMind AI · Next.js + FastAPI · Phase 1</span>
-          </div>
-        </footer>
       </SidebarInset>
     </SidebarProvider>
   );

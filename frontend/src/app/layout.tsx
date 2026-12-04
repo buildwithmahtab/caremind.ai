@@ -1,22 +1,13 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import { cn } from "@/lib/utils";
+import { instrumentSerif, interDisplay, lora, plusJakartaSans, robotoMono } from "./fonts";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 export const metadata: Metadata = {
-  title: "CareMind AI · Clinical Education Workspace",
+  title: "CareMind AI | Personalized Care Intelligence Workspace",
   description:
-    "Safety-aware healthcare education SaaS workspace powered by Next.js and FastAPI.",
+    "Personalized, safety-aware healthcare care-tip intelligence, semantic retrieval, and patient follow-up workspace.",
 };
 
 export default function RootLayout({
@@ -27,10 +18,23 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={cn(
+        "dark h-full antialiased font-sans",
+        plusJakartaSans.variable,
+        lora.variable,
+        robotoMono.variable,
+        interDisplay.variable,
+        instrumentSerif.variable
+      )}
     >
-      <body className="min-h-full bg-background font-sans text-foreground antialiased">
-        <TooltipProvider delay={150}>{children}</TooltipProvider>
+      <body
+        suppressHydrationWarning
+        className={cn(
+          "min-h-full flex flex-col [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          plusJakartaSans.className
+        )}
+      >
+        <TooltipProvider>{children}</TooltipProvider>
       </body>
     </html>
   );

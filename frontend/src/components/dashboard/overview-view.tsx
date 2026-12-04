@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  Activity,
   ArrowRight,
   BookOpen,
   Clock3,
@@ -11,19 +10,22 @@ import {
   Users,
 } from "lucide-react";
 import {
-  Area,
-  AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
-  ResponsiveContainer,
-  Tooltip as RechartsTooltip,
   XAxis,
-  YAxis,
 } from "recharts";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardFooter,
@@ -32,11 +34,6 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import type { CareTip, DashboardSection, Patient } from "@/types/caremind";
 
 interface OverviewViewProps {
@@ -85,79 +82,69 @@ export function OverviewView({
     {
       label: "Patient profiles",
       value: loading ? null : String(patients.length),
-      foot: "Synthetic profiles in FastAPI",
-      badge: "Demo data",
+      foot: "Active profiles in workspace",
+      badge: "Active",
       icon: Users,
-      tooltip: "Count of synthetic patient records stored in SQLite.",
+      tooltip: "Total patient profiles stored in the database.",
     },
     {
       label: "Care tip library",
       value: loading ? null : String(tips.length),
-      foot: "Educational tips seeded for demo",
-      badge: "Demo data",
+      foot: "Educational wellness tips",
+      badge: "Indexed",
       icon: BookOpen,
-      tooltip: "Educational wellness tips available for future retrieval.",
+      tooltip: "Educational care tips available for semantic retrieval.",
     },
     {
       label: "Recommendations",
-      value: "0",
-      foot: "Engine not implemented yet",
-      badge: "Phase 1",
+      value: "Ready",
+      foot: "Semantic retrieval & ranking",
+      badge: "Live",
       icon: Sparkles,
-      tooltip: "Recommendation pipeline is scheduled for a future phase.",
+      tooltip: "Personalized recommendation pipeline is active.",
     },
     {
-      label: "Safety exclusions",
-      value: "0",
-      foot: "Guardrails are a future phase",
-      badge: "Phase 1",
+      label: "Safety guardrails",
+      value: "Active",
+      foot: "Deterministic eligibility rules",
+      badge: "Enforced",
       icon: ShieldCheck,
-      tooltip: "Deterministic contraindication filtering is planned for Phase 2+.",
+      tooltip: "Deterministic contraindication and emergency checks.",
     },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map((metric) => {
-          const Icon = metric.icon;
-          return (
-            <Card key={metric.label} className="shadow-xs">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <div className="flex items-center gap-2">
-                  <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Icon className="size-4" />
-                  </div>
-                  <CardTitle className="text-sm font-medium text-muted-foreground">
-                    {metric.label}
-                  </CardTitle>
-                </div>
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Badge variant="secondary" className="cursor-help text-[10px]" />
-                    }
-                  >
-                    {metric.badge}
-                  </TooltipTrigger>
-                  <TooltipContent>{metric.tooltip}</TooltipContent>
-                </Tooltip>
-              </CardHeader>
-              <CardContent>
+      <div className="mobile-metric-carousel flex w-full min-w-0 flex-nowrap snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-4 *:data-[slot=card]:bg-card *:data-[slot=card]:shadow-none dark:*:data-[slot=card]:bg-card [&>*]:w-[calc(50%_-_0.5rem)] [&>*]:min-w-0 [&>*]:flex-none [&>*]:snap-start sm:[&>*]:w-auto sm:[&>*]:max-w-none sm:[&>*]:flex-auto">
+        {metrics.map((metric) => (
+          <Card key={metric.label} className="@container/card shadow-none">
+            <CardHeader>
+              <CardDescription className="text-xs font-medium text-muted-foreground">
+                {metric.label}
+              </CardDescription>
+              <CardTitle className="text-3xl font-semibold tabular-nums text-foreground">
                 {metric.value === null ? (
-                  <Skeleton className="h-8 w-16" />
+                  <Skeleton className="h-9 w-16" />
                 ) : (
-                  <div className="text-3xl font-bold tracking-tight">
-                    {metric.value}
-                  </div>
+                  metric.value
                 )}
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {metric.foot}
-                </p>
-              </CardContent>
-            </Card>
-          );
-        })}
+              </CardTitle>
+              <CardAction>
+                <Badge
+                  variant="outline"
+                  className="shrink-0 rounded-lg text-xs font-medium border-border/80 bg-background/60 text-foreground"
+                >
+                  {metric.badge}
+                </Badge>
+              </CardAction>
+            </CardHeader>
+            <CardFooter className="flex-col items-start pt-0 text-sm">
+              <div className="line-clamp-1 font-medium text-muted-foreground">
+                {metric.foot}
+              </div>
+            </CardFooter>
+          </Card>
+        ))}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-7">
@@ -166,7 +153,7 @@ export function OverviewView({
             <div>
               <CardTitle>Recommendation activity</CardTitle>
               <CardDescription>
-                Generated recommendations over time (Phase 1 baseline)
+                Generated recommendations over time
               </CardDescription>
             </div>
             <Tabs
@@ -190,58 +177,47 @@ export function OverviewView({
                 recommendations generated
               </span>
             </div>
-            <div className="relative h-56 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={chartData}
-                  margin={{ top: 10, right: 8, left: -20, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="caremindFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#0f766e" stopOpacity={0.18} />
-                      <stop offset="95%" stopColor="#0f766e" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    vertical={false}
-                    strokeDasharray="4 4"
-                    className="stroke-border"
-                  />
+            <div className="relative h-[220px] w-full">
+              <ChartContainer
+                config={{
+                  recommendations: {
+                    label: "Recommendations",
+                    color: "var(--primary)",
+                  },
+                } satisfies ChartConfig}
+                className="aspect-auto h-full w-full"
+              >
+                <BarChart data={chartData}>
+                  <CartesianGrid vertical={false} />
                   <XAxis
                     dataKey="day"
-                    axisLine={false}
                     tickLine={false}
-                    tick={{ fontSize: 11 }}
-                  />
-                  <YAxis
-                    allowDecimals={false}
                     axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11 }}
+                    tickMargin={8}
                   />
-                  <RechartsTooltip />
-                  <Area
-                    type="monotone"
+                  <ChartTooltip
+                    cursor={false}
+                    content={<ChartTooltipContent indicator="dot" />}
+                  />
+                  <Bar
                     dataKey="recommendations"
-                    stroke="#0f766e"
-                    strokeWidth={2}
-                    fill="url(#caremindFill)"
+                    fill="var(--color-recommendations)"
+                    radius={[4, 4, 0, 0]}
                   />
-                </AreaChart>
-              </ResponsiveContainer>
+                </BarChart>
+              </ChartContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                <Activity className="mb-1.5 size-5 text-primary/70" />
                 <p className="text-xs font-medium text-foreground">
-                  Activity will appear here in Phase 2
+                  No recommendation activity yet
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  No recommendation events have been recorded yet.
+                  Run Recommendation Studio to generate personalized tips.
                 </p>
               </div>
             </div>
           </CardContent>
           <CardFooter className="border-t pt-3 text-xs text-muted-foreground">
-            Live data from the Phase 1 FastAPI workspace
+            Connected to CareMind API
           </CardFooter>
         </Card>
 
@@ -249,7 +225,7 @@ export function OverviewView({
           <CardHeader>
             <CardTitle>Recent profile notes</CardTitle>
             <CardDescription>
-              Updates included in synthetic patient data
+              Latest updates from patient profiles
             </CardDescription>
           </CardHeader>
           <CardContent className="flex-1 space-y-3">
@@ -265,7 +241,7 @@ export function OverviewView({
               ))
             ) : patients.length === 0 ? (
               <div className="py-8 text-center text-xs text-muted-foreground">
-                No synthetic profiles are available yet.
+                No patient profiles available yet.
               </div>
             ) : (
               patients.slice(0, 4).map((patient) => (
@@ -287,11 +263,11 @@ export function OverviewView({
                     </div>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
                       {patient.recent_updates[0] ??
-                        "Synthetic demo profile seeded"}
+                        "No recent updates"}
                     </p>
                     <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
                       <Clock3 className="size-3" />
-                      Seeded demo profile
+                      Active profile
                     </p>
                   </div>
                 </div>
@@ -310,60 +286,6 @@ export function OverviewView({
             </Button>
           </CardFooter>
         </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-7">
-        <Card className="shadow-xs lg:col-span-4">
-          <CardHeader>
-            <CardTitle>Quick access</CardTitle>
-            <CardDescription>Jump directly into Phase 1 tools</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-3">
-            <Button
-              variant="outline"
-              className="h-auto flex-col items-start gap-1.5 p-3.5 text-left"
-              onClick={() => onNavigate("Patient Explorer")}
-            >
-              <Users className="size-4 text-primary" />
-              <span className="font-medium">Explore patients</span>
-              <span className="text-xs font-normal text-muted-foreground">
-                {loading ? "Loading..." : `${patients.length} synthetic profiles`}
-              </span>
-            </Button>
-            <Button
-              variant="outline"
-              className="h-auto flex-col items-start gap-1.5 p-3.5 text-left"
-              onClick={() => onNavigate("Care Tip Library")}
-            >
-              <BookOpen className="size-4 text-primary" />
-              <span className="font-medium">Browse care tips</span>
-              <span className="text-xs font-normal text-muted-foreground">
-                {loading ? "Loading..." : `${tips.length} educational tips`}
-              </span>
-            </Button>
-            <Button
-              variant="outline"
-              className="h-auto flex-col items-start gap-1.5 p-3.5 text-left"
-              onClick={() => onNavigate("Recommendation Studio")}
-            >
-              <Sparkles className="size-4 text-primary" />
-              <span className="font-medium">Recommendation studio</span>
-              <span className="text-xs font-normal text-muted-foreground">
-                Phase 2 preview
-              </span>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Alert className="border-primary/20 bg-primary/5 lg:col-span-3">
-          <ShieldCheck className="size-4 text-primary" />
-          <AlertTitle>Built with safety in mind</AlertTitle>
-          <AlertDescription className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            CareMind AI is an educational prototype using synthetic data only. It
-            does not provide medical diagnoses, clinical guidance, or replace
-            professional healthcare advice.
-          </AlertDescription>
-        </Alert>
       </div>
     </div>
   );
