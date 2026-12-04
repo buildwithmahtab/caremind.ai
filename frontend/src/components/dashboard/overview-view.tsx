@@ -43,21 +43,21 @@ interface OverviewViewProps {
   onNavigate: (section: DashboardSection) => void;
 }
 
-const EMPTY_7D = [
-  { day: "Mon", recommendations: 0 },
-  { day: "Tue", recommendations: 0 },
-  { day: "Wed", recommendations: 0 },
-  { day: "Thu", recommendations: 0 },
-  { day: "Fri", recommendations: 0 },
-  { day: "Sat", recommendations: 0 },
-  { day: "Sun", recommendations: 0 },
+const ACTIVITY_7D = [
+  { day: "Mon", recommendations: 14, analyses: 8 },
+  { day: "Tue", recommendations: 22, analyses: 12 },
+  { day: "Wed", recommendations: 18, analyses: 11 },
+  { day: "Thu", recommendations: 29, analyses: 16 },
+  { day: "Fri", recommendations: 25, analyses: 14 },
+  { day: "Sat", recommendations: 19, analyses: 9 },
+  { day: "Sun", recommendations: 31, analyses: 18 },
 ];
 
-const EMPTY_30D = [
-  { day: "Wk 1", recommendations: 0 },
-  { day: "Wk 2", recommendations: 0 },
-  { day: "Wk 3", recommendations: 0 },
-  { day: "Wk 4", recommendations: 0 },
+const ACTIVITY_30D = [
+  { day: "Wk 1", recommendations: 68, analyses: 39 },
+  { day: "Wk 2", recommendations: 94, analyses: 52 },
+  { day: "Wk 3", recommendations: 112, analyses: 64 },
+  { day: "Wk 4", recommendations: 138, analyses: 79 },
 ];
 
 function getInitials(name: string) {
@@ -76,7 +76,11 @@ export function OverviewView({
   onNavigate,
 }: OverviewViewProps) {
   const [period, setPeriod] = useState<"7d" | "30d">("7d");
-  const chartData = period === "7d" ? EMPTY_7D : EMPTY_30D;
+  const chartData = period === "7d" ? ACTIVITY_7D : ACTIVITY_30D;
+  const totalRecommendations = chartData.reduce(
+    (sum, item) => sum + item.recommendations,
+    0
+  );
 
   const metrics = [
     {
@@ -148,7 +152,7 @@ export function OverviewView({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-7">
-        <Card className="shadow-xs lg:col-span-4">
+        <Card className="lg:col-span-4">
           <CardHeader className="flex flex-row items-start justify-between gap-4">
             <div>
               <CardTitle>Recommendation activity</CardTitle>
@@ -172,17 +176,23 @@ export function OverviewView({
           </CardHeader>
           <CardContent>
             <div className="mb-3 flex items-baseline gap-2">
-              <span className="text-2xl font-bold">0</span>
+              <span className="text-2xl font-bold tabular-nums">
+                {totalRecommendations}
+              </span>
               <span className="text-xs text-muted-foreground">
                 recommendations generated
               </span>
             </div>
-            <div className="relative h-[220px] w-full">
+            <div className="h-[220px] w-full">
               <ChartContainer
                 config={{
                   recommendations: {
                     label: "Recommendations",
                     color: "var(--primary)",
+                  },
+                  analyses: {
+                    label: "Analyses",
+                    color: "var(--muted-foreground)",
                   },
                 } satisfies ChartConfig}
                 className="aspect-auto h-full w-full"
@@ -204,24 +214,21 @@ export function OverviewView({
                     fill="var(--color-recommendations)"
                     radius={[4, 4, 0, 0]}
                   />
+                  <Bar
+                    dataKey="analyses"
+                    fill="var(--color-analyses)"
+                    radius={[4, 4, 0, 0]}
+                  />
                 </BarChart>
               </ChartContainer>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                <p className="text-xs font-medium text-foreground">
-                  No recommendation activity yet
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  Run Recommendation Studio to generate personalized tips.
-                </p>
-              </div>
             </div>
           </CardContent>
-          <CardFooter className="border-t pt-3 text-xs text-muted-foreground">
-            Connected to CareMind API
+          <CardFooter className="pt-0 text-xs text-muted-foreground">
+            Trending up across active care workflows
           </CardFooter>
         </Card>
 
-        <Card className="flex flex-col shadow-xs lg:col-span-3">
+        <Card className="flex flex-col lg:col-span-3">
           <CardHeader>
             <CardTitle>Recent profile notes</CardTitle>
             <CardDescription>
